@@ -612,6 +612,71 @@ rotated 180 degrees.)
         fh.write(text)
 
 
+# ======================================================== UNITY EXPORT
+# The Unity version reads the same layout from JSON. Unity is left-handed
+# with +Z forward, so every position has its Z flipped and every rotation
+# matrix M becomes F*M*F with F = diag(1, 1, -1).
+OUT_UNITY = os.path.join(ROOT, "Unity", "Assets", "ShadowArena", "Resources", "Data", "map.json")
+
+
+def _unity_pos(p):
+    return [round(p[0], 4), round(p[1], 4), round(-p[2], 4)]
+
+
+def _unity_quat(rows):
+    m = [[rows[0], rows[1], rows[2]], [rows[3], rows[4], rows[5]], [rows[6], rows[7], rows[8]]]
+    f = [1, 1, -1]
+    m = [[m[i][j] * f[i] * f[j] for j in range(3)] for i in range(3)]
+    trace = m[0][0] + m[1][1] + m[2][2]
+    if trace > 0:
+        s4 = math.sqrt(trace + 1.0) * 2
+        w = 0.25 * s4; x = (m[2][1] - m[1][2]) / s4; y = (m[0][2] - m[2][0]) / s4; z = (m[1][0] - m[0][1]) / s4
+    elif m[0][0] > m[1][1] and m[0][0] > m[2][2]:
+        s4 = math.sqrt(1.0 + m[0][0] - m[1][1] - m[2][2]) * 2
+        w = (m[2][1] - m[1][2]) / s4; x = 0.25 * s4; y = (m[0][1] + m[1][0]) / s4; z = (m[0][2] + m[2][0]) / s4
+    elif m[1][1] > m[2][2]:
+        s4 = math.sqrt(1.0 + m[1][1] - m[0][0] - m[2][2]) * 2
+        w = (m[0][2] - m[2][0]) / s4; x = (m[0][1] + m[1][0]) / s4; y = 0.25 * s4; z = (m[1][2] + m[2][1]) / s4
+    else:
+        s4 = math.sqrt(1.0 + m[2][2] - m[0][0] - m[1][1]) * 2
+        w = (m[1][0] - m[0][1]) / s4; x = (m[0][2] + m[2][0]) / s4; y = (m[1][2] + m[2][1]) / s4; z = 0.25 * s4
+    return [round(x, 5), round(y, 5), round(z, 5), round(w, 5)]
+
+
+def write_unity_json():
+    import json
+    data = {"boxes": [], "ramps": [], "cyls": [], "decor": [], "spawns": [[], []], "snipers": [[], []],
+            "cover": [], "hotspots": []}
+    for b in boxes:
+        material, surface = KINDS[b["kind"]]
+        data["boxes"].append({"n": b["name"], "m": material, "surf": surface, "c": _unity_pos(b["c"]),
+                              "s": [round(v, 4) for v in b["s"]], "v": b["visible"]})
+    for r in ramps:
+        rows, centre, size = ramp_transform(r)
+        data["ramps"].append({"n": r["name"], "m": "ramp", "surf": "metal", "c": _unity_pos(centre),
+                              "q": _unity_quat(rows), "s": [round(v, 4) for v in size]})
+    for c in cyls:
+        material, surface = KINDS[c["kind"]]
+        data["cyls"].append({"n": c["name"], "m": material, "surf": surface, "c": _unity_pos(c["c"]),
+                             "r": c["r"], "h": c["h"]})
+    for d in decor:
+        data["decor"].append({"n": d["name"], "mesh": d["mesh"], "m": d["material"], "c": _unity_pos(d["c"]),
+                              "q": _unity_quat(d["rows"]), "s": [round(v, 4) for v in d["s"]]})
+    for team in (0, 1):
+        for (x, y, z, yaw) in spawns[team]:
+            data["spawns"][team].append(_unity_pos((x, y, z)) + [(-yaw) % 360.0])
+        for p in sniper_spots[team]:
+            data["snipers"][team].append(_unity_pos(p))
+    data["cover"] = [_unity_pos(p) for p in cover_points]
+    data["hotspots"] = [_unity_pos(p) for p in hotspots]
+    os.makedirs(os.path.dirname(OUT_UNITY), exist_ok=True)
+    with open(OUT_UNITY, "w", newline="\n") as fh:
+        json.dump(data, fh, separators=(",", ":"))
+
+
+write_unity_json()
+
+
 write_scene()
 write_doc()
 print("boxes", len(boxes), "ramps", len(ramps), "cover", len(cover_points),
