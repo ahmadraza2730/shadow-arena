@@ -6,7 +6,9 @@ namespace ShadowArena
 {
     public class CharacterVisual : MonoBehaviour
     {
-        const float HeadBoneHeight = 1.57f;
+        const float HeadBoneHeight = 1.60f;
+        const float BodyHeight = 1.8f;
+        float airTime;
 
         public WeaponVisual WeaponModel;
 
@@ -22,7 +24,6 @@ namespace ShadowArena
         float aimBlend = 1f;
         float aimPitch;
         bool dead;
-        Quaternion chestReference = Quaternion.identity;
         ShadowCastingMode shadowMode = ShadowCastingMode.On;
 
         public void Build()
@@ -30,7 +31,7 @@ namespace ShadowArena
             GameObject pivotObject = new GameObject("Pivot");
             pivotObject.transform.SetParent(transform, false);
             pivot = pivotObject.transform;
-            teamMaterial = Look.Plain(Color.gray, 0f, 0.3f);
+            teamMaterial = new Material(Look.Plain(Color.gray, 0f, 0.3f));
             GameObject prefab = Resources.Load<GameObject>("Models/Soldier");
             if (prefab == null)
             {
@@ -46,11 +47,11 @@ namespace ShadowArena
                 animator.Stop();
                 animator.cullingType = AnimationCullingType.AlwaysAnimate;
             }
-            hips = FindBone("DEF-hips");
-            chest = FindBone("DEF-spine.003");
+            hips = FindBone("pelvis");
+            chest = FindBone("spine_03");
+            SetupClips();
             Orient();
             Dress();
-            SetupClips();
             AttachWeapon();
             SetState("idle");
         }
@@ -73,16 +74,17 @@ namespace ShadowArena
 
         void Orient()
         {
-            Transform head = FindBone("DEF-head");
+            Transform head = FindBone("Head");
             Transform root = FindBone("root");
-            Transform footLeft = FindBone("DEF-foot.L");
-            Transform toeLeft = FindBone("DEF-toe.L");
-            Transform footRight = FindBone("DEF-foot.R");
-            Transform toeRight = FindBone("DEF-toe.R");
+            Transform footLeft = FindBone("foot_l");
+            Transform toeLeft = FindBone("ball_l");
+            Transform footRight = FindBone("foot_r");
+            Transform toeRight = FindBone("ball_r");
             if (head == null || hips == null || footLeft == null || toeLeft == null)
             {
                 return;
             }
+            PoseForMeasuring();
             Vector3 up = (head.position - hips.position).normalized;
             Vector3 forward = toeLeft.position - footLeft.position;
             if (footRight != null && toeRight != null)
@@ -92,6 +94,17 @@ namespace ShadowArena
             forward = Vector3.ProjectOnPlane(forward, up).normalized;
             Quaternion current = Quaternion.LookRotation(forward, up);
             model.rotation = pivot.rotation * Quaternion.Inverse(current) * model.rotation;
+            float lowest;
+            float highest;
+            if (MeasureSkin(out lowest, out highest) && highest - lowest > 0.05f)
+            {
+                model.localScale *= BodyHeight / (highest - lowest);
+                MeasureSkin(out lowest, out highest);
+                model.localPosition -= new Vector3(0f, lowest, 0f);
+                Vector3 centre = pivot.InverseTransformPoint(hips.position);
+                model.localPosition -= new Vector3(centre.x, 0f, centre.z);
+                return;
+            }
             Transform feet = root;
             if (feet == null)
             {
@@ -104,6 +117,48 @@ namespace ShadowArena
             }
             Vector3 offset = pivot.InverseTransformPoint(feet.position);
             model.localPosition -= new Vector3(offset.x, offset.y, offset.z);
+        }
+
+        void PoseForMeasuring()
+        {
+            string idleName;
+            if (animator == null || !clipNames.TryGetValue("idle", out idleName))
+            {
+                return;
+            }
+            AnimationState idle = animator[idleName];
+            idle.enabled = true;
+            idle.weight = 1f;
+            idle.time = 0f;
+            animator.Sample();
+            idle.enabled = false;
+        }
+
+        bool MeasureSkin(out float lowest, out float highest)
+        {
+            lowest = float.MaxValue;
+            highest = float.MinValue;
+            bool found = false;
+            Mesh baked = new Mesh();
+            foreach (SkinnedMeshRenderer skinned in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skinned.sharedMesh == null || skinned.name.ToLowerInvariant().Contains("eye"))
+                {
+                    continue;
+                }
+                skinned.BakeMesh(baked, true);
+                Vector3[] vertices = baked.vertices;
+                Transform source = skinned.transform;
+                for (int i = 0; i < vertices.Length; i += 3)
+                {
+                    float y = pivot.InverseTransformPoint(source.position + source.rotation * vertices[i]).y;
+                    lowest = Mathf.Min(lowest, y);
+                    highest = Mathf.Max(highest, y);
+                    found = true;
+                }
+            }
+            Destroy(baked);
+            return found;
         }
 
         void SetupClips()
@@ -149,7 +204,7 @@ namespace ShadowArena
             if (clipNames.TryGetValue("aim", out aimName))
             {
                 AnimationState aim = animator[aimName];
-                Transform spine = FindBone("DEF-spine.002");
+                Transform spine = FindBone("spine_02");
                 if (spine != null)
                 {
                     aim.AddMixingTransform(spine, true);
@@ -164,15 +219,11 @@ namespace ShadowArena
         {
             GameObject weaponObject = new GameObject("Weapon");
             WeaponModel = weaponObject.AddComponent<WeaponVisual>();
-            Transform hand = FindBone("DEF-hand.R");
+            Transform hand = FindBone("hand_r");
             string aimName;
             if (animator != null && clipNames.TryGetValue("aim", out aimName))
             {
                 animator[aimName].clip.SampleAnimation(animator.gameObject, 0f);
-            }
-            if (chest != null)
-            {
-                chestReference = Quaternion.Inverse(pivot.rotation) * chest.rotation;
             }
             if (hand == null)
             {
@@ -254,7 +305,15 @@ namespace ShadowArena
             }
             bool crouched = height < 1.5f;
             string wanted = "idle";
-            if (!onFloor)
+            if (onFloor)
+            {
+                airTime = 0f;
+            }
+            else
+            {
+                airTime += delta;
+            }
+            if (airTime > 0.2f)
             {
                 wanted = "jump";
             }
@@ -310,8 +369,8 @@ namespace ShadowArena
             {
                 return;
             }
-            Quaternion target = pivot.rotation * Quaternion.AngleAxis(-aimPitch * Mathf.Rad2Deg, Vector3.right) * chestReference;
-            chest.rotation = Quaternion.Slerp(chest.rotation, target, Mathf.Clamp01(aimBlend));
+            Quaternion bend = Quaternion.AngleAxis(-aimPitch * Mathf.Rad2Deg * Mathf.Clamp01(aimBlend), pivot.right);
+            chest.rotation = bend * chest.rotation;
         }
 
         public void PlayDeath()
@@ -356,15 +415,32 @@ namespace ShadowArena
 
         void Dress()
         {
-            Material camo = Look.Map("camo");
-            Material gear = Look.Plain(new Color(0.13f, 0.14f, 0.11f), 0f, 0.1f);
-            Material balaclava = Look.Plain(new Color(0.07f, 0.075f, 0.07f), 0f, 0f);
-            Material glove = Look.Plain(new Color(0.1f, 0.1f, 0.09f), 0f, 0.25f);
-            Material boot = Look.Plain(new Color(0.2f, 0.15f, 0.1f), 0f, 0.35f);
-            Material pouch = Look.Plain(new Color(0.3f, 0.29f, 0.21f), 0f, 0.05f);
-            Material lens = Look.Plain(new Color(0.03f, 0.03f, 0.04f), 0.4f, 0.85f);
-            foreach (SkinnedMeshRenderer skinned in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            Material body = Look.Map("soldier_body");
+            Material hair = Look.Map("hair");
+            Material eyes = Look.Map("eyes");
+            Material gear = Look.Plain(new Color(0.12f, 0.13f, 0.1f), 0f, 0.15f);
+            Material plate = Look.Plain(new Color(0.2f, 0.21f, 0.17f), 0.1f, 0.25f);
+            Material boot = Look.Plain(new Color(0.18f, 0.13f, 0.09f), 0f, 0.4f);
+            Material pouch = Look.Plain(new Color(0.32f, 0.3f, 0.22f), 0f, 0.08f);
+            Material lens = Look.Plain(new Color(0.05f, 0.07f, 0.1f), 0.6f, 0.92f);
+            bool beard = Random.value < 0.6f;
+            foreach (SkinnedMeshRenderer skinned in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
+                string meshName = skinned.name.ToLowerInvariant();
+                Material chosen = body;
+                if (meshName.Contains("eyes"))
+                {
+                    chosen = eyes;
+                }
+                else if (meshName.Contains("hair") || meshName.Contains("brow"))
+                {
+                    chosen = hair;
+                }
+                if (meshName.Contains("beard") && !beard)
+                {
+                    skinned.gameObject.SetActive(false);
+                    continue;
+                }
                 int count = 1;
                 if (skinned.sharedMesh != null)
                 {
@@ -373,52 +449,37 @@ namespace ShadowArena
                 Material[] materials = new Material[count];
                 for (int i = 0; i < materials.Length; i++)
                 {
-                    if (i == 0)
-                    {
-                        materials[i] = camo;
-                    }
-                    else
-                    {
-                        materials[i] = gear;
-                    }
+                    materials[i] = chosen;
                 }
                 skinned.sharedMaterials = materials;
                 skinned.updateWhenOffscreen = true;
                 renderers.Add(skinned);
             }
-            Gear("DEF-head", MeshKit.Sphere(0.138f, 18, 9, true), new Vector3(0f, 1.735f, -0.005f), teamMaterial, Vector3.one);
-            Gear("DEF-head", MeshKit.Sphere(0.112f, 16, 10, false), new Vector3(0f, 1.665f, 0.004f), balaclava, new Vector3(1f, 0.25f / 0.224f, 1f));
-            Gear("DEF-head", MeshKit.Box(new Vector3(0.17f, 0.05f, 0.04f)), new Vector3(0f, 1.69f, 0.105f), lens, Vector3.one);
-            Gear("DEF-head", MeshKit.Box(new Vector3(0.2f, 0.025f, 0.025f)), new Vector3(0f, 1.69f, 0.085f), gear, Vector3.one);
-            Gear("DEF-head", MeshKit.Box(new Vector3(0.05f, 0.05f, 0.05f)), new Vector3(-0.12f, 1.66f, 0f), gear, Vector3.one);
-            Gear("DEF-spine.003", MeshKit.Box(new Vector3(0.33f, 0.31f, 0.23f)), new Vector3(0f, 1.3f, 0.01f), gear, Vector3.one);
-            Gear("DEF-spine.003", MeshKit.Box(new Vector3(0.26f, 0.34f, 0.12f)), new Vector3(0f, 1.3f, -0.17f), gear, Vector3.one);
-            Gear("DEF-spine.003", MeshKit.Box(new Vector3(0.08f, 0.3f, 0.09f)), new Vector3(0.08f, 1.32f, -0.26f), pouch, Vector3.one);
-            foreach (float x in new float[] { -0.11f, 0f, 0.11f })
+            GearOnBone("Head", MeshKit.Sphere(0.127f, 20, 10, true), new Vector3(0f, 0.1f, 0.008f), teamMaterial, new Vector3(1f, 1f, 1.06f));
+            GearOnBone("Head", MeshKit.Box(new Vector3(0.17f, 0.042f, 0.035f)), new Vector3(0f, 0.125f, 0.12f), lens, Vector3.one);
+            GearOnBone("Head", MeshKit.Box(new Vector3(0.03f, 0.07f, 0.07f)), new Vector3(-0.105f, 0.05f, 0f), gear, Vector3.one);
+            GearOnBone("Head", MeshKit.Box(new Vector3(0.03f, 0.07f, 0.07f)), new Vector3(0.105f, 0.05f, 0f), gear, Vector3.one);
+            GearOnBone("spine_03", MeshKit.Box(new Vector3(0.42f, 0.33f, 0.33f)), new Vector3(0f, -0.01f, -0.02f), plate, Vector3.one);
+            GearOnBone("spine_03", MeshKit.Box(new Vector3(0.28f, 0.36f, 0.13f)), new Vector3(0f, 0f, -0.25f), gear, Vector3.one);
+            GearOnBone("spine_03", MeshKit.Box(new Vector3(0.09f, 0.3f, 0.08f)), new Vector3(0.09f, 0.02f, -0.34f), pouch, Vector3.one);
+            GearOnBone("spine_03", MeshKit.Box(new Vector3(0.12f, 0.07f, 0.02f)), new Vector3(-0.11f, 0.09f, 0.15f), teamMaterial, Vector3.one);
+            foreach (float x in new float[] { -0.12f, 0f, 0.12f })
             {
-                Gear("DEF-spine.002", MeshKit.Box(new Vector3(0.09f, 0.13f, 0.07f)), new Vector3(x, 1.17f, 0.15f), pouch, Vector3.one);
+                GearOnBone("spine_03", MeshKit.Box(new Vector3(0.1f, 0.13f, 0.07f)), new Vector3(x, -0.14f, 0.15f), pouch, Vector3.one);
             }
-            Gear("DEF-spine.002", MeshKit.Box(new Vector3(0.16f, 0.08f, 0.06f)), new Vector3(0f, 1.06f, 0.14f), gear, Vector3.one);
-            Gear("DEF-hips", MeshKit.Box(new Vector3(0.38f, 0.07f, 0.25f)), new Vector3(0f, 0.99f, 0f), gear, Vector3.one);
-            Gear("DEF-hips", MeshKit.Box(new Vector3(0.07f, 0.1f, 0.06f)), new Vector3(-0.2f, 0.95f, 0.03f), pouch, Vector3.one);
-            Gear("DEF-thigh.R", MeshKit.Box(new Vector3(0.08f, 0.17f, 0.12f)), new Vector3(0.17f, 0.8f, 0f), gear, Vector3.one);
-            foreach (string side in new string[] { "L", "R" })
+            GearOnBone("pelvis", MeshKit.Box(new Vector3(0.36f, 0.065f, 0.27f)), new Vector3(0f, 0.03f, 0.017f), gear, Vector3.one);
+            GearOnBone("thigh_r", MeshKit.Box(new Vector3(0.07f, 0.17f, 0.12f)), new Vector3(0.1f, -0.13f, 0f), gear, Vector3.one);
+            foreach (string side in new string[] { "l", "r" })
             {
-                float x = 1f;
-                if (side == "L")
-                {
-                    x = -1f;
-                }
-                GearOnBone("DEF-hand." + side, MeshKit.Box(new Vector3(0.11f, 0.05f, 0.09f)), new Vector3(x * 0.045f, 0f, 0f), glove);
-                GearOnBone("DEF-foot." + side, MeshKit.Box(new Vector3(0.1f, 0.1f, 0.24f)), new Vector3(0f, -0.05f, 0.07f), boot);
-                GearOnBone("DEF-shin." + side, MeshKit.Box(new Vector3(0.1f, 0.09f, 0.05f)), new Vector3(0f, 0f, 0.065f), gear);
-                Transform upperArm = FindBone("DEF-upper_arm." + side);
-                Transform forearm = FindBone("DEF-forearm." + side);
+                GearOnBone("foot_" + side, MeshKit.Box(new Vector3(0.12f, 0.13f, 0.27f)), new Vector3(0f, -0.02f, 0.05f), boot, Vector3.one);
+                GearOnBone("calf_" + side, MeshKit.Box(new Vector3(0.11f, 0.14f, 0.05f)), new Vector3(0f, -0.08f, 0.075f), plate, Vector3.one);
+                Transform upperArm = FindBone("upperarm_" + side);
+                Transform forearm = FindBone("lowerarm_" + side);
                 if (upperArm != null && forearm != null)
                 {
                     Vector3 along = forearm.position - upperArm.position;
-                    GameObject band = MeshKit.MeshObject("Armband", null, MeshKit.Box(new Vector3(0.125f, 0.07f, 0.125f)), teamMaterial, true);
-                    band.transform.position = upperArm.position + along * 0.35f;
+                    GameObject band = MeshKit.MeshObject("Armband", null, MeshKit.Box(new Vector3(0.15f, 0.07f, 0.15f)), teamMaterial, true);
+                    band.transform.position = upperArm.position + along * 0.3f;
                     band.transform.rotation = Quaternion.FromToRotation(pivot.up, along.normalized) * pivot.rotation;
                     band.transform.SetParent(upperArm, true);
                     renderers.Add(band.GetComponent<Renderer>());
@@ -441,7 +502,7 @@ namespace ShadowArena
             renderers.Add(piece.GetComponent<Renderer>());
         }
 
-        void GearOnBone(string boneName, Mesh mesh, Vector3 offset, Material material)
+        void GearOnBone(string boneName, Mesh mesh, Vector3 offset, Material material, Vector3 scale)
         {
             Transform bone = FindBone(boneName);
             if (bone == null)
@@ -449,7 +510,7 @@ namespace ShadowArena
                 return;
             }
             Vector3 rest = pivot.InverseTransformPoint(bone.position);
-            Gear(boneName, mesh, rest + offset, material, Vector3.one);
+            Gear(boneName, mesh, rest + offset, material, scale);
         }
 
         void BuildFallbackBody()

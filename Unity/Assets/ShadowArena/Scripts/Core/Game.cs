@@ -64,6 +64,18 @@ namespace ShadowArena
 
         static UniversalRenderPipelineAsset runtimePipeline;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Match = null;
+            Bullets = null;
+            Effects = null;
+            Boot = null;
+            SettingsChanged = null;
+            runtimePipeline = null;
+            MenuMessage = "";
+        }
+
         static Dictionary<string, object> DefaultSettings()
         {
             Dictionary<string, object> settings = new Dictionary<string, object>();
@@ -268,7 +280,7 @@ namespace ShadowArena
             }
             if (source != null)
             {
-                if (runtimePipeline == null || runtimePipeline.name != source.name + " (Runtime)")
+                if (runtimePipeline == null || QualitySettings.renderPipeline != runtimePipeline)
                 {
                     runtimePipeline = Object.Instantiate(source);
                     runtimePipeline.name = source.name + " (Runtime)";

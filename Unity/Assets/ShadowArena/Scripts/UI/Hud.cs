@@ -34,6 +34,7 @@ namespace ShadowArena
         RectTransform hitMarker;
         readonly List<Image> hitImages = new List<Image>();
         GameObject scope;
+        RectTransform scopeCircle;
         Image scoreboard;
         RectTransform scoreboardBody;
         Image pausePanel;
@@ -192,9 +193,7 @@ namespace ShadowArena
             circleRect.anchorMin = new Vector2(0.5f, 0.04f);
             circleRect.anchorMax = new Vector2(0.5f, 0.96f);
             circleRect.sizeDelta = new Vector2(0f, 0f);
-            AspectRatioFitter fitter = circle.gameObject.AddComponent<AspectRatioFitter>();
-            fitter.aspectMode = AspectRatioFitter.AspectMode.HeightControlsWidth;
-            fitter.aspectRatio = 1f;
+            scopeCircle = circleRect;
             Image topBar = UiKit.Block(scope.transform, Color.black);
             topBar.rectTransform.anchorMin = new Vector2(0f, 0.96f);
             topBar.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -506,6 +505,15 @@ namespace ShadowArena
         {
             bool scoped = player.IsScoped();
             scope.SetActive(scoped);
+            if (scoped && scopeCircle != null)
+            {
+                float circleHeight = scopeCircle.rect.height;
+                if (circleHeight < 1f)
+                {
+                    circleHeight = ((RectTransform)root).rect.height * 0.92f;
+                }
+                scopeCircle.sizeDelta = new Vector2(circleHeight, 0f);
+            }
             bool showCross = !scoped && player.Alive && match.State != TdmMatch.StateEnded;
             float alpha = 1f;
             if (!player.IsThirdPerson)

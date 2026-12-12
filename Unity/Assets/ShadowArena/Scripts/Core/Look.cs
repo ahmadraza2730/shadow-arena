@@ -8,10 +8,17 @@ namespace ShadowArena
         static readonly Dictionary<string, Material> loaded = new Dictionary<string, Material>();
         static readonly Dictionary<string, Material> made = new Dictionary<string, Material>();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetCaches()
+        {
+            loaded.Clear();
+            made.Clear();
+        }
+
         public static Material Map(string name)
         {
             Material material;
-            if (loaded.TryGetValue(name, out material))
+            if (loaded.TryGetValue(name, out material) && material != null)
             {
                 return material;
             }
@@ -53,7 +60,7 @@ namespace ShadowArena
         {
             string key = Key("plain", color, metallic, smoothness);
             Material material;
-            if (made.TryGetValue(key, out material))
+            if (made.TryGetValue(key, out material) && material != null)
             {
                 return material;
             }
@@ -84,7 +91,7 @@ namespace ShadowArena
         {
             string key = Key(baseName, color, 0f, 0f);
             Material material;
-            if (made.TryGetValue(key, out material))
+            if (made.TryGetValue(key, out material) && material != null)
             {
                 return material;
             }

@@ -36,6 +36,7 @@ namespace ShadowArena
                 {
                     renderers.Add(renderer);
                 }
+                Restyle(model);
                 NormaliseOrientation(model.transform);
                 bounds = LocalBounds();
             }
@@ -123,37 +124,42 @@ namespace ShadowArena
             if (size.x > size.z && size.x > size.y)
             {
                 model.localRotation = Quaternion.Euler(0f, -90f, 0f) * model.localRotation;
-                bounds = LocalBounds();
             }
-            float length = bounds.size.z;
-            float frontThickness = 0f;
-            float backThickness = 0f;
-            foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>())
+        }
+
+        void Restyle(GameObject model)
+        {
+            foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>())
             {
-                Mesh mesh = filter.sharedMesh;
-                if (mesh == null)
+                Material[] source = renderer.sharedMaterials;
+                Material[] styled = new Material[source.Length];
+                for (int i = 0; i < source.Length; i++)
                 {
-                    continue;
-                }
-                Vector3[] vertices = mesh.vertices;
-                for (int i = 0; i < vertices.Length; i++)
-                {
-                    Vector3 local = transform.InverseTransformPoint(filter.transform.TransformPoint(vertices[i]));
-                    float along = (local.z - bounds.min.z) / Mathf.Max(length, 0.001f);
-                    float height = Mathf.Abs(local.y - bounds.center.y);
-                    if (along > 0.85f)
+                    Color color = new Color(0.5f, 0.5f, 0.5f);
+                    if (source[i] != null && source[i].HasProperty("_BaseColor"))
                     {
-                        frontThickness = Mathf.Max(frontThickness, height);
+                        color = source[i].GetColor("_BaseColor");
                     }
-                    else if (along < 0.15f)
+                    else if (source[i] != null && source[i].HasProperty("_Color"))
                     {
-                        backThickness = Mathf.Max(backThickness, height);
+                        color = source[i].GetColor("_Color");
+                    }
+                    float brightness = color.maxColorComponent;
+                    if (brightness < 0.12f)
+                    {
+                        float shade = 0.09f + brightness * 1.6f;
+                        styled[i] = Look.Plain(new Color(shade, shade, shade * 1.05f), 0.75f, 0.55f);
+                    }
+                    else if (brightness > 0.7f && color.r - color.b < 0.1f)
+                    {
+                        styled[i] = Look.Plain(new Color(0.22f, 0.22f, 0.21f), 0.2f, 0.35f);
+                    }
+                    else
+                    {
+                        styled[i] = Look.Plain(color, 0.45f, 0.5f);
                     }
                 }
-            }
-            if (frontThickness > backThickness * 1.15f)
-            {
-                model.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.localRotation;
+                renderer.sharedMaterials = styled;
             }
         }
 

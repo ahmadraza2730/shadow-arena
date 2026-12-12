@@ -16,6 +16,8 @@ namespace ShadowArena.EditorTools
         const string MaterialFolder = Root + "/Resources/Materials";
         const string TextureFolder = Root + "/Resources/Textures";
         const string ScenePath = Root + "/Scenes/Main.unity";
+        const string LatestMaterial = "soldier_body";
+        const int SetupVersion = 2;
 
         class MaterialSpec
         {
@@ -41,7 +43,7 @@ namespace ShadowArena.EditorTools
             {
                 return;
             }
-            if (!File.Exists(ScenePath) || !File.Exists(MaterialFolder + "/brick.mat"))
+            if (!File.Exists(ScenePath) || !File.Exists(MaterialFolder + "/" + LatestMaterial + ".mat") || EditorPrefs.GetInt("ShadowArenaSetupVersion", 0) < SetupVersion)
             {
                 Setup();
             }
@@ -74,6 +76,9 @@ namespace ShadowArena.EditorTools
             {
                 specs.Add(new MaterialSpec { Name = sign, Texture = sign, Metallic = 0.2f, Smoothness = 0.4f, NormalMap = false });
             }
+            specs.Add(new MaterialSpec { Name = "soldier_body", Texture = "Characters/soldier", NormalScale = 1f });
+            specs.Add(new MaterialSpec { Name = "hair", Texture = "Characters/hair", Color = new Color(0.22f, 0.17f, 0.13f), Smoothness = 0.25f, NormalMap = false });
+            specs.Add(new MaterialSpec { Name = "eyes", Texture = "Characters/eye", Smoothness = 0.85f, NormalMap = false });
             return specs;
         }
 
@@ -89,6 +94,7 @@ namespace ShadowArena.EditorTools
             ConfigurePlayer();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            EditorPrefs.SetInt("ShadowArenaSetupVersion", SetupVersion);
             Debug.Log("Shadow Arena: project set up. Press Play, or use Shadow Arena > Build.");
         }
 

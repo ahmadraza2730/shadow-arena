@@ -31,7 +31,7 @@ namespace ShadowArena
 
         public static Sprite Rounded()
         {
-            if (rounded != null)
+            if (rounded != null && rounded.texture != null)
             {
                 return rounded;
             }

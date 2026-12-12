@@ -7,11 +7,17 @@ namespace ShadowArena
     {
         static readonly Dictionary<string, Mesh> cache = new Dictionary<string, Mesh>();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetCache()
+        {
+            cache.Clear();
+        }
+
         public static Mesh Box(Vector3 size)
         {
             string key = "box" + size.ToString("F3");
             Mesh mesh;
-            if (cache.TryGetValue(key, out mesh))
+            if (cache.TryGetValue(key, out mesh) && mesh != null)
             {
                 return mesh;
             }
@@ -80,7 +86,7 @@ namespace ShadowArena
         {
             string key = "cyl" + radius.ToString("F3") + "_" + height.ToString("F3") + "_" + segments;
             Mesh mesh;
-            if (cache.TryGetValue(key, out mesh))
+            if (cache.TryGetValue(key, out mesh) && mesh != null)
             {
                 return mesh;
             }
@@ -158,7 +164,7 @@ namespace ShadowArena
         {
             string key = "quad" + width.ToString("F3") + "_" + height.ToString("F3");
             Mesh mesh;
-            if (cache.TryGetValue(key, out mesh))
+            if (cache.TryGetValue(key, out mesh) && mesh != null)
             {
                 return mesh;
             }
@@ -177,7 +183,7 @@ namespace ShadowArena
         {
             string key = "sphere" + radius.ToString("F3") + "_" + segments + "_" + rings + "_" + hemisphere;
             Mesh mesh;
-            if (cache.TryGetValue(key, out mesh))
+            if (cache.TryGetValue(key, out mesh) && mesh != null)
             {
                 return mesh;
             }
