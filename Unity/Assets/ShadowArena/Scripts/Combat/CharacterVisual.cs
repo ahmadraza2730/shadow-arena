@@ -9,6 +9,7 @@ namespace ShadowArena
         const float HeadBoneHeight = 1.60f;
         const float BodyHeight = 1.8f;
         float airTime;
+        bool isDriving;
 
         public WeaponVisual WeaponModel;
 
@@ -171,7 +172,7 @@ namespace ShadowArena
             {
                 { "idle", "Idle_Loop" }, { "walk", "Walk_Loop" }, { "jog", "Jog_Fwd_Loop" }, { "sprint", "Sprint_Loop" },
                 { "crouch_idle", "Crouch_Idle_Loop" }, { "crouch_walk", "Crouch_Fwd_Loop" }, { "jump", "Jump_Loop" },
-                { "death", "Death01" }, { "aim", "Pistol_Aim_Neutral" },
+                { "death", "Death01" }, { "aim", "Pistol_Aim_Neutral" }, { "drive", "Driving_Loop" },
             };
             List<string> available = new List<string>();
             foreach (AnimationState animationState in animator)
@@ -299,6 +300,10 @@ namespace ShadowArena
 
         public void Animate(float delta, float horizontalSpeed, float height, float pitch, bool onFloor)
         {
+            if (isDriving)
+            {
+                return;
+            }
             if (dead)
             {
                 return;
@@ -349,6 +354,32 @@ namespace ShadowArena
             aimBlend = Mathf.MoveTowards(aimBlend, targetAim, delta * 5f);
             aimPitch = pitch;
             ApplyAimWeight(aimBlend);
+        }
+
+        public void SetDriving(bool driving)
+        {
+            isDriving = driving;
+            if (driving)
+            {
+                pivot.localPosition = new Vector3(0f, -0.36f, 0f);
+                aimBlend = 0f;
+                ApplyAimWeight(0f);
+                SetState("drive");
+                if (WeaponModel != null)
+                {
+                    WeaponModel.SetVisible(false);
+                }
+            }
+            else
+            {
+                pivot.localPosition = Vector3.zero;
+                state = "";
+                SetState("idle");
+                if (WeaponModel != null)
+                {
+                    WeaponModel.SetVisible(true);
+                }
+            }
         }
 
         void ApplyAimWeight(float weight)

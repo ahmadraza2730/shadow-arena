@@ -17,7 +17,7 @@ namespace ShadowArena.EditorTools
         const string TextureFolder = Root + "/Resources/Textures";
         const string ScenePath = Root + "/Scenes/Main.unity";
         const string LatestMaterial = "soldier_body";
-        const int SetupVersion = 2;
+        const int SetupVersion = 3;
 
         class MaterialSpec
         {
@@ -75,6 +75,25 @@ namespace ShadowArena.EditorTools
             foreach (string sign in new string[] { "sign_danger", "sign_godown", "sign_workshop", "truck_art" })
             {
                 specs.Add(new MaterialSpec { Name = sign, Texture = sign, Metallic = 0.2f, Smoothness = 0.4f, NormalMap = false });
+            }
+            specs.Add(new MaterialSpec { Name = "plaster_pink", Texture = "plaster", Color = new Color(0.96f, 0.68f, 0.64f), Tiling = 0.4f });
+            specs.Add(new MaterialSpec { Name = "plaster_blue", Texture = "plaster", Color = new Color(0.58f, 0.76f, 0.9f), Tiling = 0.4f });
+            specs.Add(new MaterialSpec { Name = "plaster_green", Texture = "plaster", Color = new Color(0.7f, 0.88f, 0.68f), Tiling = 0.4f });
+            specs.Add(new MaterialSpec { Name = "sandstone", Texture = "concrete", Color = new Color(0.86f, 0.46f, 0.32f), NormalScale = 1.1f, Tiling = 0.35f });
+            specs.Add(new MaterialSpec { Name = "marble", Texture = "plaster", Color = new Color(1f, 0.99f, 0.96f), Tiling = 0.25f });
+            specs.Add(new MaterialSpec { Name = "tank", Color = new Color(0.07f, 0.07f, 0.08f), Smoothness = 0.45f, NormalMap = false });
+            specs.Add(new MaterialSpec { Name = "shutter", Texture = "container", Color = new Color(0.62f, 0.64f, 0.62f), Metallic = 0.5f, NormalScale = 1.4f, Tiling = 0.9f });
+            specs.Add(new MaterialSpec { Name = "cloth_red", Color = new Color(0.72f, 0.1f, 0.08f), Smoothness = 0.12f, NormalMap = false });
+            specs.Add(new MaterialSpec { Name = "cloth_green", Color = new Color(0.08f, 0.42f, 0.2f), Smoothness = 0.12f, NormalMap = false });
+            specs.Add(new MaterialSpec { Name = "cloth_yellow", Color = new Color(0.9f, 0.68f, 0.08f), Smoothness = 0.12f, NormalMap = false });
+            specs.Add(new MaterialSpec { Name = "cloth_blue", Color = new Color(0.1f, 0.28f, 0.68f), Smoothness = 0.12f, NormalMap = false });
+            specs.Add(new MaterialSpec { Name = "rickshaw_green", Texture = "painted_metal", Color = new Color(0.1f, 0.55f, 0.25f), Metallic = 0.4f, Tiling = 0.6667f });
+            specs.Add(new MaterialSpec { Name = "rickshaw_yellow", Texture = "painted_metal", Color = new Color(0.95f, 0.74f, 0.08f), Metallic = 0.4f, Tiling = 0.6667f });
+            specs.Add(new MaterialSpec { Name = "fruit_orange", Color = new Color(0.95f, 0.48f, 0.05f), Smoothness = 0.55f, NormalMap = false });
+            specs.Add(new MaterialSpec { Name = "fruit_green", Color = new Color(0.38f, 0.68f, 0.14f), Smoothness = 0.55f, NormalMap = false });
+            foreach (string sign in new string[] { "sign_bazaar_0", "sign_bazaar_1", "sign_bazaar_2", "sign_bazaar_3", "sign_bazaar_4", "sign_bazaar_5", "sign_bazaar_mosque", "sign_bazaar_banner" })
+            {
+                specs.Add(new MaterialSpec { Name = sign, Texture = sign, Metallic = 0.1f, Smoothness = 0.35f, NormalMap = false });
             }
             specs.Add(new MaterialSpec { Name = "soldier_body", Texture = "Characters/soldier", NormalScale = 1f });
             specs.Add(new MaterialSpec { Name = "hair", Texture = "Characters/hair", Color = new Color(0.22f, 0.17f, 0.13f), Smoothness = 0.25f, NormalMap = false });

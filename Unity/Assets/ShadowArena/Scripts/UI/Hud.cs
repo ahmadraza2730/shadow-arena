@@ -35,6 +35,7 @@ namespace ShadowArena
         readonly List<Image> hitImages = new List<Image>();
         GameObject scope;
         RectTransform scopeCircle;
+        Text hintLabel;
         Image scoreboard;
         RectTransform scoreboardBody;
         Image pausePanel;
@@ -148,6 +149,9 @@ namespace ShadowArena
             subLabel = UiKit.Label(root, "Building navigation", 18, UiKit.Dim);
             subLabel.alignment = TextAnchor.MiddleCenter;
             UiKit.Place(subLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 110f), new Vector2(900f, 28f));
+            hintLabel = UiKit.Label(root, "", 20, UiKit.TextColor);
+            hintLabel.alignment = TextAnchor.MiddleCenter;
+            UiKit.Place(hintLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(900f, 32f));
             clickLabel = UiKit.Label(root, "CLICK TO PLAY", 30, UiKit.Accent);
             clickLabel.alignment = TextAnchor.MiddleCenter;
             UiKit.Place(clickLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(600f, 40f));
@@ -503,6 +507,10 @@ namespace ShadowArena
 
         void UpdateOverlay(Weapon weapon)
         {
+            if (hintLabel != null)
+            {
+                hintLabel.text = player.VehicleHint();
+            }
             bool scoped = player.IsScoped();
             scope.SetActive(scoped);
             if (scoped && scopeCircle != null)

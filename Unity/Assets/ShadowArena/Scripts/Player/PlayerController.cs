@@ -21,6 +21,8 @@ namespace ShadowArena
         public bool ControlsEnabled = true;
         public bool RequireMouseCapture = true;
         public Camera ViewCamera;
+        public Vehicle CurrentVehicle;
+        CapsuleCollider seatCollider;
 
         float pitch;
         float yaw;
@@ -82,6 +84,11 @@ namespace ShadowArena
             viewmodelObject.transform.SetParent(cameraObject.transform, false);
             viewmodel = viewmodelObject.AddComponent<WeaponVisual>();
             IsThirdPerson = Game.GetBool("third_person");
+            seatCollider = gameObject.AddComponent<CapsuleCollider>();
+            seatCollider.radius = Radius;
+            seatCollider.height = CrouchHeight;
+            seatCollider.center = new Vector3(0f, CrouchHeight * 0.5f, 0f);
+            seatCollider.enabled = false;
             Died += OnDied;
             Respawned += OnRespawned;
             WeaponChanged += OnWeaponChanged;
@@ -163,6 +170,34 @@ namespace ShadowArena
             }
             UpdateCommon(delta);
             head.localPosition = new Vector3(0f, CurrentHeight - EyeOffset, 0f);
+            if (Alive && CanControl() && GameInput.Pressed(GameInput.KeyInteract))
+            {
+                if (CurrentVehicle != null)
+                {
+                    ExitVehicle();
+                }
+                else
+                {
+                    Vehicle nearby = NearbyVehicle();
+                    if (nearby != null)
+                    {
+                        EnterVehicle(nearby);
+                    }
+                }
+            }
+            if (CurrentVehicle != null && Alive)
+            {
+                UpdateDriving(delta);
+                return;
+            }
+#if UNITY_EDITOR && ENABLE_INPUT_SYSTEM
+            if (Alive && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f8Key.wasPressedThisFrame && Vehicle.All.Count > 0)
+            {
+                Vehicle target = Vehicle.All[0];
+                Teleport(target.transform.TransformPoint(new Vector3(-2.2f, 0.1f, 0f)));
+                yaw = target.transform.eulerAngles.y;
+            }
+#endif
             if (!Alive)
             {
                 MoveCharacter(delta, Vector3.zero, false);
@@ -209,6 +244,116 @@ namespace ShadowArena
             UpdateCamera(delta);
             UpdateViewmodel(delta, input);
             Visual.Animate(delta, HorizontalSpeed(), CurrentHeight, pitch, grounded);
+        }
+
+        public Vehicle NearbyVehicle()
+        {
+            Vehicle best = null;
+            float bestDistance = Vehicle.EnterDistance;
+            foreach (Vehicle vehicle in Vehicle.All)
+            {
+                if (vehicle == null || !vehicle.CanEnter(this))
+                {
+                    continue;
+                }
+                float distance = Vector3.Distance(vehicle.transform.position, transform.position);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = vehicle;
+                }
+            }
+            return best;
+        }
+
+        public string VehicleHint()
+        {
+            if (!Alive)
+            {
+                return "";
+            }
+            if (CurrentVehicle != null)
+            {
+                int kmh = Mathf.RoundToInt(Mathf.Abs(CurrentVehicle.Speed) * 3.6f);
+                return kmh + " km/h      W/S drive   A/D steer   SPACE brake   F get out";
+            }
+            Vehicle nearby = NearbyVehicle();
+            if (nearby != null)
+            {
+                return "Press F to drive the " + nearby.DisplayName;
+            }
+            return "";
+        }
+
+        void EnterVehicle(Vehicle vehicle)
+        {
+            CurrentVehicle = vehicle;
+            vehicle.Enter(this);
+            IsAiming = false;
+            IsSprinting = false;
+            IsCrouching = true;
+            CurrentHeight = CrouchHeight;
+            ApplyHeight();
+            yaw = vehicle.transform.eulerAngles.y;
+            pitch = -0.12f;
+            Visual.SetDriving(true);
+            Controller.enabled = false;
+            transform.position = vehicle.SeatPosition();
+            seatCollider.enabled = true;
+            vehicle.IgnoreCollider(seatCollider, true);
+        }
+
+        void LeaveSeat()
+        {
+            if (CurrentVehicle != null)
+            {
+                CurrentVehicle.IgnoreCollider(seatCollider, false);
+                CurrentVehicle.Exit();
+            }
+            CurrentVehicle = null;
+            seatCollider.enabled = false;
+            Controller.enabled = true;
+            Visual.SetDriving(false);
+            IsCrouching = false;
+        }
+
+        void ExitVehicle()
+        {
+            Vector3 exit = CurrentVehicle.ExitPosition(transform.position);
+            LeaveSeat();
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            Teleport(exit);
+            Velocity = Vector3.zero;
+        }
+
+        void UpdateDriving(float delta)
+        {
+            bool active = CanControl();
+            if (active)
+            {
+                ReadLookInput();
+            }
+            Vector2 input = Vector2.zero;
+            if (active)
+            {
+                input = GameInput.MoveVector();
+            }
+            CurrentVehicle.SetInput(input.y, input.x, active && GameInput.Held(GameInput.KeyJump));
+            IsAiming = false;
+            IsSprinting = false;
+            CurrentWeapon().Tick(delta, false);
+            UpdateCamera(delta);
+        }
+
+        void LateUpdate()
+        {
+            if (CurrentVehicle == null)
+            {
+                return;
+            }
+            transform.position = CurrentVehicle.SeatPosition();
+            transform.rotation = Quaternion.Euler(0f, CurrentVehicle.transform.eulerAngles.y, 0f);
+            head.rotation = Quaternion.Euler(-pitch * Mathf.Rad2Deg, yaw, 0f);
         }
 
         public override Vector3 ShotDirection()
@@ -388,6 +533,11 @@ namespace ShadowArena
             {
                 targetLength = 4f;
             }
+            else if (CurrentVehicle != null)
+            {
+                targetLength = 6.5f;
+                targetOffset = new Vector3(0f, 1.1f, 0f);
+            }
             else if (wantThird)
             {
                 targetLength = Mathf.Lerp(ThirdPersonDistance, ThirdPersonAimDistance, AimAmount);
@@ -398,7 +548,7 @@ namespace ShadowArena
                 pitch = Mathf.Lerp(pitch, -0.7f, blend * 0.5f);
             }
             head.localRotation = Quaternion.Euler(-pitch * Mathf.Rad2Deg, 0f, 0f);
-            if (!Alive)
+            if (!Alive || CurrentVehicle != null)
             {
                 head.rotation = Quaternion.Euler(-pitch * Mathf.Rad2Deg, yaw, 0f);
             }
@@ -407,15 +557,23 @@ namespace ShadowArena
             float allowed = armLength;
             if (armLength > 0.01f)
             {
-                RaycastHit hit;
                 Vector3 back = -arm.forward;
-                if (Physics.SphereCast(arm.position, 0.15f, back, out hit, armLength, Game.MaskWorld, QueryTriggerInteraction.Ignore))
+                RaycastHit[] hits = Physics.SphereCastAll(arm.position, 0.15f, back, armLength, Game.MaskWorld, QueryTriggerInteraction.Ignore);
+                foreach (RaycastHit hit in hits)
                 {
-                    allowed = Mathf.Max(hit.distance - 0.05f, 0f);
+                    if (CurrentVehicle != null && hit.collider.transform.IsChildOf(CurrentVehicle.transform))
+                    {
+                        continue;
+                    }
+                    if (hit.distance < 0.001f && hit.point == Vector3.zero)
+                    {
+                        continue;
+                    }
+                    allowed = Mathf.Min(allowed, Mathf.Max(hit.distance - 0.05f, 0f));
                 }
             }
             ViewCamera.transform.localPosition = new Vector3(0f, 0f, -allowed);
-            bool firstPerson = armLength < 0.4f;
+            bool firstPerson = armLength < 0.4f && CurrentVehicle == null;
             if (firstPerson != shadowOnly)
             {
                 shadowOnly = firstPerson;
@@ -472,6 +630,10 @@ namespace ShadowArena
 
         void OnDied(Combatant victim, Combatant killer, WeaponData weapon, bool headshot)
         {
+            if (CurrentVehicle != null)
+            {
+                LeaveSeat();
+            }
             deadView = true;
             assistTarget = null;
             recoilPending = Vector2.zero;

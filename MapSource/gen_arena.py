@@ -34,6 +34,13 @@ KINDS = {
     "barrel_blue": ("barrel_blue", "metal"),
     "rubber": ("rubber", "wood"),
     "pole": ("pole", "wood"),
+    "plaster_pink": ("plaster_pink", "concrete"),
+    "plaster_blue": ("plaster_blue", "concrete"),
+    "plaster_green": ("plaster_green", "concrete"),
+    "sandstone": ("sandstone", "brick"),
+    "marble": ("marble", "concrete"),
+    "rickshaw_green": ("rickshaw_green", "metal"),
+    "rickshaw_yellow": ("rickshaw_yellow", "metal"),
 }
 
 boxes = []      # dicts: name kind c(x,y,z centre) s(size) cover visible
@@ -116,18 +123,23 @@ def sniper(x, y, z):
     sniper_spots[0 if -z > 0 else 1].append((-x, y, -z))
 
 
+IDENTITY3 = (1, 0, 0, 0, 1, 0, 0, 0, 1)
+
+
 def hotspot(x, y, z):
     hotspots.append((x, y, z))
     hotspots.append((-x, y, -z))
 
 
 # ============================================================== LAYOUT
-# ---- Ground and perimeter (120 x 120 m playable) ----
-box("Ground", "ground", 0, -1, 0, 122, 1, 122, mirror=False)
-box("PerimeterN", "brick", 0, 0, -60.5, 122, 6, 1, mirror=False)
-box("PerimeterS", "brick", 0, 0, 60.5, 122, 6, 1, mirror=False)
-box("PerimeterW", "brick", -60.5, 0, 0, 1, 6, 120, mirror=False)
-box("PerimeterE", "brick", 60.5, 0, 0, 1, 6, 120, mirror=False)
+# ---- Ground and perimeter (180 x 120 m playable: the 120 m yard plus a
+# Lahore-style bazaar district on each flank, x 60..90) ----
+BAZAAR = 90.0
+box("Ground", "ground", 0, -1, 0, 2 * BAZAAR + 2, 1, 122, mirror=False)
+box("PerimeterN", "brick", 0, 0, -60.5, 2 * BAZAAR + 2, 6, 1, mirror=False)
+box("PerimeterS", "brick", 0, 0, 60.5, 2 * BAZAAR + 2, 6, 1, mirror=False)
+box("PerimeterW", "brick", -BAZAAR - 0.5, 0, 0, 1, 9, 120, mirror=False)
+box("PerimeterE", "brick", BAZAAR + 0.5, 0, 0, 1, 9, 120, mirror=False)
 
 # ---- Spawn zone (south; the mirror makes the north one) ----
 # A 4 m wall at z = 42 with three 6 m exits: west, centre, east.
@@ -251,6 +263,148 @@ box("NwLowWallB", "concrete", -33, 0, -36, 4, 1.1, 0.5, cover=True)
 box("FarCrateA", "wood", -57, 0, 6, 1.5, 1.5, 1.5, cover=True)
 box("FarCrateB", "wood", -58, 0, -8, 1.5, 1.5, 1.5, cover=True)
 
+# ---- Bazaar district (west; the mirror builds the east one) ----
+# Row A: shops backing onto the old yard (x -60.5..-66) with three gates.
+# Street: x -66..-74, a 116 m bazaar lane with rickshaws and carts.
+# Row B: deeper buildings (x -74..-86) cut by two galis, with a mosque in the
+# middle (courtyard, prayer hall, dome, minarets). Back lane: x -86..-90.
+SHOP_MATS = ["plaster", "plaster_pink", "brick", "plaster_blue", "sandstone", "plaster_green", "plaster"]
+SHOP_HEIGHTS = [6.5, 8.2, 7.0, 9.6, 7.6, 10.4, 6.8, 8.8]
+SIGNS = ["sign_bazaar_0", "sign_bazaar_1", "sign_bazaar_2", "sign_bazaar_3", "sign_bazaar_4", "sign_bazaar_5"]
+CLOTHS = ["cloth_red", "cloth_green", "cloth_yellow", "cloth_blue"]
+unit_counter = [0]
+
+
+def shop_units(prefix, x0, x1, z0, z1, front_x, front_yaw):
+    """Fills x0..x1, z0..z1 with shop buildings about 6 m wide, each with a
+    shutter, a signboard, an awning, a balcony and a water tank."""
+    count = max(1, int(round((z1 - z0) / 6.0)))
+    width = (z1 - z0) / count
+    depth = abs(x1 - x0)
+    cx = (x0 + x1) / 2.0
+    out = 1.0 if front_x > cx else -1.0
+    for i in range(count):
+        n = unit_counter[0]
+        unit_counter[0] += 1
+        zc = z0 + width * (i + 0.5)
+        h = SHOP_HEIGHTS[n % len(SHOP_HEIGHTS)]
+        mat = SHOP_MATS[n % len(SHOP_MATS)]
+        name = "%s%d" % (prefix, i)
+        box(name, mat, cx, 0, zc, depth, h, width - 0.04)
+        fx = front_x + out * 0.03
+        decor_quad(name + "Shutter", "shutter", fx, 1.35, zc, width * 0.62, 2.6, front_yaw)
+        decor_quad(name + "Sign", SIGNS[n % len(SIGNS)], fx + out * 0.02, 3.35, zc, width * 0.86, 1.1, front_yaw)
+        decor_box(name + "Awning", CLOTHS[n % len(CLOTHS)], front_x + out * 0.75, 2.75, zc, 1.5, 0.05, width * 0.72)
+        if h > 7.0:
+            decor_box(name + "Balcony", "concrete", front_x + out * 0.55, 4.4, zc, 1.1, 0.16, width * 0.5)
+            decor_box(name + "Rail", "pipe", front_x + out * 1.07, 4.95, zc, 0.05, 0.9, width * 0.5)
+            decor_quad(name + "Window", "glass", fx, 5.4, zc, width * 0.36, 1.2, front_yaw)
+        if n % 2 == 0:
+            decor_cyl(name + "Tank", "tank", cx + 0.8, h + 0.65, zc - 0.6, 0.58, 1.3)
+        if n % 3 == 1:
+            decor_box(name + "Ac", "shutter", fx + out * 0.25, 5.0 if h > 7 else 4.3, zc + width * 0.3, 0.5, 0.45, 0.8)
+        if n % 4 == 2:
+            decor_box(name + "Lamp", "lamp", fx + out * 0.12, 2.6, zc - width * 0.38, 0.2, 0.14, 0.4)
+
+
+# Row A (x -60.5 .. -66), gates at z -36..-32, -2..2 and 36..40.
+for k, (z0, z1) in enumerate([(-60, -36), (-32, -2), (2, 36), (40, 60)]):
+    shop_units("ShopA%d_" % k, -60.5, -66, z0, z1, -66, -90)
+for k, zc in enumerate((-34, 0, 38)):                      # gate arches over the openings
+    box("GateArchA%d" % k, "sandstone", -63.25, 4.2, zc, 5.5, 1.6, 4.0)
+# Row B (x -74 .. -86): galis at z -30..-27.5 and 26..28.5, mosque at -10..10.
+for k, (z0, z1) in enumerate([(-60, -30), (-27.5, -10), (10, 26), (28.5, 60)]):
+    shop_units("ShopB%d_" % k, -74, -86, z0, z1, -74, 90)
+
+# Mosque: courtyard x -74..-80, prayer hall x -80..-86, z -10..10.
+wall_x("MosqueFrontA", "sandstone", -74.3, -10, -1.6, 4.2, t=0.6, mirror=True)
+wall_x("MosqueFrontB", "sandstone", -74.3, 1.6, 10, 4.2, t=0.6, mirror=True)
+box("MosqueGateTop", "sandstone", -74.3, 3.2, 0, 0.6, 3.6, 3.2)
+box("MosqueGateL", "sandstone", -74.3, 0, -2.4, 1.0, 7.2, 1.6)
+box("MosqueGateR", "sandstone", -74.3, 0, 2.4, 1.0, 7.2, 1.6)
+wall_z("MosqueSideN", "sandstone", -10, -74, -86, 4.2, t=0.6)
+wall_z("MosqueSideS", "sandstone", 10, -74, -86, 4.2, t=0.6)
+for k, (z0, z1) in enumerate([(-8, -5.5), (-3.5, -1.1), (1.1, 3.5), (5.5, 8)]):
+    wall_x("HallFront%d" % k, "marble", -80, z0, z1, 6.0, t=0.6)
+for k, zc in enumerate((-4.5, 0, 4.5)):
+    box("HallArch%d" % k, "marble", -80, 3.0, zc, 0.6, 3.0, 2.2 if zc else 2.4)
+wall_x("HallBack", "marble", -86, -8, 8, 6.0, t=0.6)
+wall_z("HallSideN", "marble", -8, -80, -86, 6.0, t=0.6)
+wall_z("HallSideS", "marble", 8, -80, -86, 6.0, t=0.6)
+box("HallRoof", "marble", -83, 6.0, 0, 6.6, 0.4, 16.6)
+box("MosquePool", "marble", -77, 0, 0, 2.6, 0.5, 4.0, cover=True)
+cyl("MinaretN", "sandstone", -75.2, 0, -9.0, 0.75, 13.0)
+cyl("MinaretS", "sandstone", -75.2, 0, 9.0, 0.75, 13.0)
+decor.append(dict(name="Dome", mesh="dome", material="marble", rows=IDENTITY3, c=(-83, 6.4, 0), s=(3.3, 4.2, 0)))
+decor.append(dict(name="DomeM", mesh="dome", material="marble", rows=IDENTITY3, c=(83, 6.4, 0), s=(3.3, 4.2, 0)))
+for k, zc in enumerate((-5.6, 5.6)):
+    decor.append(dict(name="DomeSmall%d" % k, mesh="dome", material="marble", rows=IDENTITY3, c=(-83, 6.4, zc), s=(1.4, 1.9, 0)))
+    decor.append(dict(name="DomeSmall%dM" % k, mesh="dome", material="marble", rows=IDENTITY3, c=(83, 6.4, -zc), s=(1.4, 1.9, 0)))
+for k, zc in enumerate((-9.0, 9.0)):
+    decor_cyl("MinaretBalcony%d" % k, "marble", -75.2, 9.8, zc, 1.05, 0.35)
+    decor_cyl("MinaretKiosk%d" % k, "marble", -75.2, 13.6, zc, 0.6, 1.2)
+    decor.append(dict(name="MinaretDome%d" % k, mesh="dome", material="marble", rows=IDENTITY3, c=(-75.2, 14.2, zc), s=(0.68, 1.0, 0)))
+    decor.append(dict(name="MinaretDome%dM" % k, mesh="dome", material="marble", rows=IDENTITY3, c=(75.2, 14.2, -zc), s=(0.68, 1.0, 0)))
+decor_quad("MosqueSign", "sign_bazaar_mosque", -73.97, 5.3, 0, 3.0, 1.0, 90)
+decor_box("MosqueLampL", "lamp", -73.9, 3.4, -1.9, 0.2, 0.14, 0.4)
+decor_box("MosqueLampR", "lamp", -73.9, 3.4, 1.9, 0.2, 0.14, 0.4)
+
+
+def rickshaw(name, x, z, yaw_deg, color):
+    """Auto-rickshaw: a collision box plus a drawn body, canopy and wheels."""
+    along_z = abs(math.sin(math.radians(yaw_deg))) < 0.5
+    sx, sz = (1.4, 2.7) if along_z else (2.7, 1.4)
+    box(name, color, x, 0, z, sx, 1.75, sz, cover=True, visible=False)
+    decor_box(name + "Body", color, x, 0.85, z, 1.3, 0.62, 2.5, yaw=yaw_deg)
+    decor_box(name + "Canopy", "tank", x, 1.5, z + 0.15 * (1 if along_z else 0), 1.36, 0.08, 1.9, yaw=yaw_deg)
+    decor_box(name + "Back", "tank", x, 1.15, z + (0.9 if along_z else 0), 1.3, 0.7, 0.08, yaw=yaw_deg)
+    decor_box(name + "Front", color, x, 1.2, z - (1.15 if along_z else 0), 0.9, 0.62, 0.12, yaw=yaw_deg)
+    decor_quad(name + "Glass", "glass", x, 1.35, z - (1.22 if along_z else 0), 0.8, 0.4, 180 if along_z else 90)
+    for k, (wx, wz) in enumerate(((0.0, -1.05), (-0.6, 0.75), (0.6, 0.75))):
+        decor_cyl("%sWheel%d" % (name, k), "rubber", x + wx, 0.24, z + wz, 0.24, 0.16, axis="x")
+
+
+def cart(name, x, z, fruit):
+    """Rehri fruit cart: low wooden bed with a heap of fruit."""
+    box(name, "wood", x, 0, z, 1.1, 0.9, 2.1, cover=True)
+    for k in range(6):
+        decor_box("%sFruit%d" % (name, k), fruit, x - 0.25 + 0.5 * (k % 2), 0.98 + 0.04 * (k % 3), z - 0.75 + 0.3 * (k // 2) * 1.6, 0.45, 0.16, 0.42)
+    decor_cyl(name + "WheelL", "rubber", x - 0.62, 0.32, z, 0.32, 0.08, axis="x")
+    decor_cyl(name + "WheelR", "rubber", x + 0.62, 0.32, z, 0.32, 0.08, axis="x")
+
+
+rickshaw("RickshawA", -67.0, -46.0, 0, "rickshaw_green")
+rickshaw("RickshawB", -73.1, 13.0, 0, "rickshaw_yellow")
+rickshaw("RickshawC", -67.0, 50.0, 0, "rickshaw_green")
+cart("CartA", -72.9, -22.0, "fruit_orange")
+cart("CartB", -66.9, -8.0, "fruit_green")
+cart("CartC", -72.9, 31.0, "fruit_orange")
+box("ChaiCounter", "wood", -66.6, 0, 24.0, 1.0, 1.05, 2.6, cover=True)
+box("ChaiBench", "wood", -67.6, 0, 24.0, 0.5, 0.45, 2.4)
+decor_cyl("ChaiPot", "pipe", -66.6, 1.2, 23.6, 0.18, 0.3)
+box("CrateStackA", "wood", -73.2, 0, -38.0, 1.4, 1.4, 1.4, cover=True)
+box("CrateStackB", "wood", -66.7, 0, 6.5, 1.2, 1.2, 1.2, cover=True)
+box("SackPile", "plaster", -73.3, 0, 42.0, 1.2, 0.8, 2.0, cover=True)
+for k, pz in enumerate((-52.0, -26.0, 4.5, 30.0, 54.0)):
+    cyl("StreetPole%d" % k, "pole", -66.5, 0, pz, 0.12, 7.4)
+for k, (z0, dz, y) in enumerate(((-55, 6, 6.6), (-40, -5, 6.3), (-24, 7, 6.9), (-9, -4, 6.5), (6, 6, 6.8), (19, -6, 6.4), (33, 5, 6.7), (47, -7, 6.5))):
+    length = math.hypot(8.0, dz)
+    yaw = math.degrees(math.atan2(dz, 8.0))
+    decor_box("StreetWire%d" % k, "rubber", -70.0, y, z0 + dz / 2.0, 8.0 * 1.0 / math.cos(math.radians(yaw)), 0.03, 0.03, yaw=-yaw)
+    decor_box("StreetWireB%d" % k, "rubber", -70.0, y - 0.35, z0 + dz / 2.0 + 0.5, 8.0 * 1.0 / math.cos(math.radians(yaw)), 0.03, 0.03, yaw=-yaw)
+decor_box("Banner", "cloth_green", -70.0, 5.2, -14.0, 7.6, 0.9, 0.04)
+decor_quad("BannerText", "sign_bazaar_banner", -70.0, 5.2, -14.03, 7.4, 0.8, 180, mirror=True)
+# Back lane clutter
+box("LaneCrateA", "wood", -88.4, 0, -44.0, 1.4, 1.2, 1.4, cover=True)
+box("LaneCrateB", "wood", -87.8, 0, 18.0, 1.5, 1.5, 1.5, cover=True)
+cyl("LaneBarrel", "barrel_blue", -88.6, 0, -12.0, 0.3, 0.9, cover=True)
+
+hotspot(-70, 0, -18)
+hotspot(-70, 0, 22)
+hotspot(-77.5, 0, 4)
+hotspot(-88, 0, -36)
+hotspot(-88, 0, 40)
+
 # ================================================= SET DRESSING
 # ---- A decorated cargo truck (drawn here; its collision is the "Truck" box) ----
 TX, TZ = 7.0, 1.0
@@ -364,14 +518,14 @@ for b in boxes:
         continue
     cx, cz = b["c"][0], b["c"][2]
     for px, pz in ((x0 - 0.9, cz), (x1 + 0.9, cz), (cx, z0 - 0.9), (cx, z1 + 0.9)):
-        if abs(px) < 58 and abs(pz) < 58 and not blocked(px, pz):
+        if abs(px) < BAZAAR - 2 and abs(pz) < 58 and not blocked(px, pz):
             cover_points.append((round(px, 2), 0.0, round(pz, 2)))
 
 for c in cyls:                       # barrels give two cover points each
     if c["cover"]:
         cx, cz = c["c"][0], c["c"][2]
         for px, pz in ((cx - 0.9, cz), (cx + 0.9, cz), (cx, cz - 0.9), (cx, cz + 0.9)):
-            if abs(px) < 58 and abs(pz) < 58 and not blocked(px, pz):
+            if abs(px) < BAZAAR - 2 and abs(pz) < 58 and not blocked(px, pz):
                 cover_points.append((round(px, 2), 0.0, round(pz, 2)))
 
 for team in (0, 1):
@@ -476,7 +630,7 @@ def write_scene():
     for d in decor:
         if d["mesh"] == "box":
             mesh_id = box_mesh(d["s"])
-        elif d["mesh"] == "cyl":
+        elif d["mesh"] in ("cyl", "dome"):
             mesh_id = cyl_mesh(d["s"][0], d["s"][1])
         else:
             mesh_id = quad_mesh(d["s"][0], d["s"][1])
@@ -669,6 +823,13 @@ def write_unity_json():
             data["snipers"][team].append(_unity_pos(p))
     data["cover"] = [_unity_pos(p) for p in cover_points]
     data["hotspots"] = [_unity_pos(p) for p in hotspots]
+    # Two drivable sedans, one in each bazaar street (generic models, no real badges).
+    data["vehicles"] = [
+        {"model": "Sedan_A", "name": "Sedan (Corolla-style)", "plate": "plate_a", "paint": [0.93, 0.93, 0.91],
+         "c": _unity_pos((-70.0, 0.0, 34.0)), "yaw": 0.0},
+        {"model": "Sedan_B", "name": "Sport sedan (Civic-style)", "plate": "plate_b", "paint": [0.62, 0.03, 0.05],
+         "c": _unity_pos((70.0, 0.0, -34.0)), "yaw": 180.0},
+    ]
     os.makedirs(os.path.dirname(OUT_UNITY), exist_ok=True)
     with open(OUT_UNITY, "w", newline="\n") as fh:
         json.dump(data, fh, separators=(",", ":"))
@@ -677,7 +838,9 @@ def write_unity_json():
 write_unity_json()
 
 
-write_scene()
-write_doc()
+# The Godot scene and doc are no longer regenerated: the Godot build keeps the
+# original 120 m map, and the Unity build reads map.json.
+# write_scene()
+# write_doc()
 print("boxes", len(boxes), "ramps", len(ramps), "cover", len(cover_points),
       "spawns", len(spawns[0]), len(spawns[1]), "hotspots", len(hotspots))

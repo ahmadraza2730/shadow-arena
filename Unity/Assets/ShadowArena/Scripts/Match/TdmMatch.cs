@@ -109,12 +109,31 @@ namespace ShadowArena
             CreateHud();
             yield return null;
             arena.BakeNavigation();
+            SpawnVehicles();
             environment.RenderReflections();
             yield return null;
             GameInput.CaptureMouse(true);
             SetState(StateCountdown);
             Sfx.Play("ui_start");
             Music.Play("match");
+        }
+
+        void SpawnVehicles()
+        {
+            if (Net.IsOnline())
+            {
+                return;
+            }
+            GameObject vehiclesObject = new GameObject("Vehicles");
+            vehiclesObject.transform.SetParent(transform, false);
+            foreach (Dictionary<string, object> spot in arena.VehicleSpots)
+            {
+                List<object> position = Json.List(spot["c"]);
+                List<object> paint = Json.List(spot["paint"]);
+                Vector3 place = new Vector3(Json.Float(position[0]), Json.Float(position[1]), Json.Float(position[2]));
+                Color color = new Color(Json.Float(paint[0]), Json.Float(paint[1]), Json.Float(paint[2]));
+                Vehicle.Create(vehiclesObject.transform, Json.Str(spot["model"]), Json.Str(spot["name"]), color, Json.Str(spot["plate"]), place, Json.Float(spot["yaw"]));
+            }
         }
 
         void CreateHud()

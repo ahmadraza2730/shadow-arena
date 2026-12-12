@@ -109,7 +109,7 @@ namespace ShadowArena
                 probe.mode = ReflectionProbeMode.Realtime;
                 probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
                 probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
-                probe.size = new Vector3(130f, 30f, 130f);
+                probe.size = new Vector3(190f, 40f, 130f);
                 probe.boxProjection = false;
                 probe.resolution = 128;
                 if (quality.AmbientOcclusion)

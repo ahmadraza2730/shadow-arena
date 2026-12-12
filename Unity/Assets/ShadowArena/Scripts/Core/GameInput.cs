@@ -22,6 +22,7 @@ namespace ShadowArena
         public const int KeySwap = 12;
         public const int KeyScoreboard = 13;
         public const int KeyPause = 14;
+        public const int KeyInteract = 15;
 
         public static bool Held(int action)
         {
@@ -101,6 +102,7 @@ namespace ShadowArena
                 case KeySwap: return Key.Q;
                 case KeyScoreboard: return Key.Tab;
                 case KeyPause: return Key.Escape;
+                case KeyInteract: return Key.F;
             }
             return Key.None;
         }
@@ -122,6 +124,7 @@ namespace ShadowArena
                 case KeySwap: return KeyCode.Q;
                 case KeyScoreboard: return KeyCode.Tab;
                 case KeyPause: return KeyCode.Escape;
+                case KeyInteract: return KeyCode.F;
             }
             return KeyCode.None;
         }

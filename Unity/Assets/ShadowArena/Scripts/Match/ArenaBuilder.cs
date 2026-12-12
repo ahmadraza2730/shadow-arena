@@ -12,6 +12,7 @@ namespace ShadowArena
         public List<Vector3> CoverPoints = new List<Vector3>();
         public List<Vector3> Hotspots = new List<Vector3>();
         public List<Vector3> LampPoints = new List<Vector3>();
+        public List<Dictionary<string, object>> VehicleSpots = new List<Dictionary<string, object>>();
 
         NavMeshDataInstance navInstance;
         Transform geometry;
@@ -87,6 +88,10 @@ namespace ShadowArena
                 {
                     mesh = MeshKit.Quad(size.x, size.y);
                 }
+                else if (kind == "dome")
+                {
+                    mesh = MeshKit.Sphere(size.x, 28, 14, true);
+                }
                 else
                 {
                     mesh = MeshKit.Box(size);
@@ -95,6 +100,10 @@ namespace ShadowArena
                 GameObject piece = MeshKit.MeshObject(Json.Str(decor["n"]), geometry, mesh, Look.Map(materialName), kind != "quad");
                 piece.transform.localPosition = Vector(decor["c"]);
                 piece.transform.localRotation = Rotation(decor["q"]);
+                if (kind == "dome" && size.x > 0.01f)
+                {
+                    piece.transform.localScale = new Vector3(1f, size.y / size.x, 1f);
+                }
                 piece.isStatic = true;
                 if (materialName == "lamp")
                 {
@@ -124,13 +133,20 @@ namespace ShadowArena
             {
                 Hotspots.Add(Vector(point));
             }
+            if (data.ContainsKey("vehicles"))
+            {
+                foreach (object spot in Json.List(data["vehicles"]))
+                {
+                    VehicleSpots.Add(Json.Dict(spot));
+                }
+            }
             StaticBatchingUtility.Combine(geometryObject);
         }
 
         public void BakeNavigation()
         {
             List<NavMeshBuildSource> sources = new List<NavMeshBuildSource>();
-            Bounds area = new Bounds(new Vector3(0f, 2f, 0f), new Vector3(130f, 14f, 130f));
+            Bounds area = new Bounds(new Vector3(0f, 4f, 0f), new Vector3(190f, 20f, 130f));
             NavMeshBuilder.CollectSources(area, Game.MaskWorld, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
             NavMeshBuildSettings settings = NavMesh.GetSettingsByID(0);
             settings.agentRadius = 0.45f;
