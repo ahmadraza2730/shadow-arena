@@ -2,8 +2,12 @@
   "cleanUrls": false,
   "headers": [
     {
-      "source": "/(.*)\\.(wasm|pck)",
+      "source": "/(.*)\\.(wasm|pck|unityweb)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
+    },
+    {
+      "source": "/Build/(.*)\\.unityweb",
+      "headers": [{ "key": "Content-Type", "value": "application/octet-stream" }]
     }
   ]
 }
